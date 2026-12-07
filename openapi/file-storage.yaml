@@ -1,0 +1,485 @@
+# Full OpenAPI contract served at /openapi.yaml and rendered by Swagger UI at /swagger/index.html.
+openapi: 3.0.3
+info:
+  title: File Storage API
+  version: 1.0.0
+  description: >
+    WORM file storage service: upload with SHA-256 checksum, S3 Object Lock
+    retention, legal hold, soft delete, bucket management, migration and
+    rotation planning.
+servers:
+  - url: /
+security:
+  - ApiKeyAuth: []
+tags:
+  - name: files
+  - name: buckets
+paths:
+  /api/v1/files:
+    post:
+      tags: [files]
+      operationId: uploadFile
+      summary: Upload a file
+      description: Multipart upload up to 50 MiB. SHA-256 checksum is computed server-side.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: File content (max 50 MiB)
+                bucketName:
+                  type: string
+                  description: Target bucket name; omit to use the default bucket (priority=0)
+                tags:
+                  type: string
+                  description: Comma-separated tags, e.g. "invoice,2026"
+      responses:
+        "200":
+          description: Uploaded file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "413":
+          $ref: "#/components/responses/TooLarge"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/Busy"
+
+  /api/v1/files/multipart:
+    post:
+      tags: [files]
+      operationId: uploadFileMultipart
+      summary: Upload a file (explicit multipart endpoint)
+      description: Same contract as POST /api/v1/files.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: File content (max 50 MiB)
+                bucketName:
+                  type: string
+                  description: Target bucket name; omit to use the default bucket (priority=0)
+                tags:
+                  type: string
+                  description: Comma-separated tags
+      responses:
+        "200":
+          description: Uploaded file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "413":
+          $ref: "#/components/responses/TooLarge"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/Busy"
+
+  /api/v1/files/{uuid}:
+    get:
+      tags: [files]
+      operationId: getFile
+      summary: Get file metadata
+      parameters:
+        - $ref: "#/components/parameters/FileUuid"
+      responses:
+        "200":
+          description: File metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [files]
+      operationId: deleteFile
+      summary: Soft delete a file
+      description: |
+        Marks the file DELETING. Rejected with 403 while WORM retention is
+        active or legal hold is set.
+      parameters:
+        - $ref: "#/components/parameters/FileUuid"
+      responses:
+        "200":
+          description: File marked as deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted:
+                    type: boolean
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/files/{uuid}/download:
+    get:
+      tags: [files]
+      operationId: downloadFile
+      summary: Download file content
+      description: Streams the object from S3 with checksum verification.
+      parameters:
+        - $ref: "#/components/parameters/FileUuid"
+      responses:
+        "200":
+          description: File content
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/files/{uuid}/legal-hold:
+    post:
+      tags: [files]
+      operationId: setLegalHold
+      summary: Set or remove legal hold
+      description: Only available for files stored in governance WORM mode.
+      parameters:
+        - $ref: "#/components/parameters/FileUuid"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LegalHoldRequest"
+      responses:
+        "200":
+          description: New legal hold state
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  legal_hold:
+                    type: boolean
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/buckets:
+    get:
+      tags: [buckets]
+      operationId: listBuckets
+      summary: List buckets
+      responses:
+        "200":
+          description: Buckets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Bucket"
+    post:
+      tags: [buckets]
+      operationId: createBucket
+      summary: Create a bucket
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBucket"
+      responses:
+        "200":
+          description: Created bucket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bucket"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/buckets/{id}/migrate:
+    post:
+      tags: [buckets]
+      operationId: migrateBucket
+      summary: Migrate bucket files to another bucket
+      description: |
+        Copies up to 1000 files to the target bucket and removes them from the
+        source. With dryRun=true only the report is produced, no files move.
+      parameters:
+        - $ref: "#/components/parameters/BucketId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MigrationRequest"
+      responses:
+        "200":
+          description: Migration report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MigrationReport"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/rotation-plan:
+    get:
+      tags: [buckets]
+      operationId: getRotationPlan
+      summary: Rotation recommendations
+      description: Returns migrate_to_new recommendations for buckets filled above 85%.
+      responses:
+        "200":
+          description: Rotation plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RotationPlan"
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+  parameters:
+    FileUuid:
+      name: uuid
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    BucketId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+  responses:
+    BadRequest:
+      description: Validation error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TooLarge:
+      description: File exceeds size limit
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    RateLimited:
+      description: Rate limit exceeded
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Busy:
+      description: Server busy (backpressure)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: WORM policy violation
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+    Worm:
+      type: object
+      properties:
+        mode:
+          type: string
+          description: WORM mode (governance/compliance), may be empty
+        retentionDays:
+          type: integer
+        retainUntil:
+          type: string
+          format: date-time
+          nullable: true
+        legalHold:
+          type: boolean
+    FileResponse:
+      type: object
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        filename:
+          type: string
+        contentType:
+          type: string
+        size:
+          type: integer
+          format: int64
+        checksum:
+          type: string
+          description: SHA-256 hex digest
+        status:
+          type: string
+          example: READY
+        entityType:
+          type: string
+          nullable: true
+        entityId:
+          type: string
+          nullable: true
+        tags:
+          type: array
+          items:
+            type: string
+        worm:
+          $ref: "#/components/schemas/Worm"
+        createdAt:
+          type: string
+          format: date-time
+        bucketId:
+          type: string
+    Bucket:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        alias:
+          type: string
+        policyId:
+          type: string
+        endpoint:
+          type: string
+          nullable: true
+        region:
+          type: string
+        currentSize:
+          type: integer
+          format: int64
+        objectCount:
+          type: integer
+          format: int64
+        lastFullAt:
+          type: string
+          format: date-time
+          nullable: true
+        priority:
+          type: integer
+          description: 0 marks the single default bucket
+        readOnly:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        active:
+          type: boolean
+    CreateBucket:
+      type: object
+      required: [name, alias, policyId]
+      properties:
+        name:
+          type: string
+          description: S3 bucket name
+        alias:
+          type: string
+        policyId:
+          type: string
+          description: Existing bucket policy id
+        region:
+          type: string
+          default: us-east-1
+    LegalHoldRequest:
+      type: object
+      required: [hold]
+      properties:
+        hold:
+          type: boolean
+    MigrationRequest:
+      type: object
+      required: [targetBucketId]
+      properties:
+        targetBucketId:
+          type: string
+        dryRun:
+          type: boolean
+          default: false
+          description: When true, no files are moved; only the report is returned
+    MigrationError:
+      type: object
+      properties:
+        fileUuid:
+          type: string
+          format: uuid
+        error:
+          type: string
+    MigrationReport:
+      type: object
+      properties:
+        totalFiles:
+          type: integer
+        migratedFiles:
+          type: integer
+        failedFiles:
+          type: integer
+        migratedBytes:
+          type: integer
+          format: int64
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/MigrationError"
+    RotationRecommendation:
+      type: object
+      properties:
+        bucketId:
+          type: string
+        currentUsagePercent:
+          type: number
+          format: double
+        action:
+          type: string
+          example: migrate_to_new
+        reason:
+          type: string
+    RotationPlan:
+      type: object
+      properties:
+        recommendations:
+          type: array
+          items:
+            $ref: "#/components/schemas/RotationRecommendation"

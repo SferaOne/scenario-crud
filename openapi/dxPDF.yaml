@@ -1,0 +1,166 @@
+openapi: 3.0.3
+info:
+  title: dxPDF DOCX-to-PDF REST API
+  version: 1.0.0
+  description: Converts DOCX to PDF in-process using Go dxPDF bindings (cgo).
+servers:
+  - url: /
+tags:
+  - name: Conversion
+  - name: Health
+paths:
+  /v1/convert/file:
+    post:
+      summary: Upload a DOCX file
+      tags: [Conversion]
+      operationId: convertMultipart
+      parameters:
+        - $ref: '#/components/parameters/OutputFile'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: DOCX document
+                image_dpi:
+                  type: number
+                  format: float
+                  minimum: 1
+                  maximum: 2400
+                  default: 220
+      responses:
+        '200':
+          description: Converted PDF (binary or JSON base64)
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversionResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /v1/convert/bytes:
+    post:
+      summary: Convert base64-encoded DOCX bytes
+      tags: [Conversion]
+      operationId: convertBase64
+      parameters:
+        - $ref: '#/components/parameters/OutputBase64'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConversionRequest'
+      responses:
+        '200':
+          description: Converted PDF (JSON base64 or binary)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversionResponse'
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /health/live:
+    get:
+      summary: Liveness
+      tags: [Health]
+      responses:
+        '200':
+          description: Process is alive
+  /health/ready:
+    get:
+      summary: Readiness
+      tags: [Health]
+      responses:
+        '200':
+          description: HTTP service is ready (does not probe the native engine)
+components:
+  parameters:
+    OutputFile:
+      name: output
+      in: query
+      description: Output representation; default file
+      schema: { type: string, enum: [file, base64], default: file }
+    OutputBase64:
+      name: output
+      in: query
+      description: Output representation; default base64
+      schema: { type: string, enum: [file, base64], default: base64 }
+  schemas:
+    ConversionRequest:
+      type: object
+      required: [docx_base64]
+      additionalProperties: false
+      properties:
+        docx_base64:
+          type: string
+          format: byte
+          description: Standard RFC 4648 base64 representation of DOCX bytes
+        filename:
+          type: string
+          example: contract.docx
+        image_dpi:
+          type: number
+          format: float
+          minimum: 1
+          maximum: 2400
+          default: 220
+    ConversionResponse:
+      type: object
+      required: [pdf_base64, filename, size_bytes]
+      properties:
+        pdf_base64:
+          type: string
+          format: byte
+        filename:
+          type: string
+          example: contract.pdf
+        size_bytes:
+          type: integer
+          format: int64
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    PayloadTooLarge:
+      description: Input or expanded DOCX exceeds limits
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    UnsupportedMediaType:
+      description: Wrong Content-Type
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unprocessable:
+      description: Invalid DOCX or conversion failed
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }

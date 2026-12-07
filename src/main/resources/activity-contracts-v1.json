@@ -1,0 +1,609 @@
+{
+  "version": 1,
+  "operations": {
+    "http": {
+      "configuration": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": [
+          "kind",
+          "plugin",
+          "connection"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "plugin": {
+            "type": "string",
+            "minLength": 1
+          },
+          "input": {
+            "type": "string",
+            "minLength": 1
+          },
+          "result-key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection": {
+            "type": "string",
+            "minLength": 1
+          },
+          "method": {
+            "type": "string",
+            "pattern": "^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|get|head|post|put|patch|delete|options)$"
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "headers": {
+            "type": "object"
+          },
+          "path-params": {
+            "type": "object"
+          },
+          "params": {
+            "type": "object"
+          },
+          "query": {
+            "type": "object"
+          },
+          "multipart": {
+            "type": "object"
+          },
+          "response-file": {
+            "type": "object"
+          },
+          "request-timeout-seconds": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "request-schema": {
+            "type": "string",
+            "minLength": 1
+          },
+          "response-schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "request_schema_field": "request-schema",
+      "response_schema_field": "response-schema"
+    },
+    "mail": {
+      "configuration": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": [
+          "kind",
+          "plugin"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "plugin": {
+            "type": "string",
+            "minLength": 1
+          },
+          "input": {
+            "type": "string",
+            "minLength": 1
+          },
+          "result-key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection": {
+            "type": "string",
+            "minLength": 1
+          },
+          "account": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"
+          },
+          "message-transform": {
+            "type": "string",
+            "minLength": 1
+          },
+          "transport": {
+            "type": "object",
+            "required": [
+              "delivery"
+            ],
+            "properties": {
+              "delivery": {
+                "enum": [
+                  "smtp",
+                  "file"
+                ]
+              },
+              "host": {
+                "type": "string",
+                "minLength": 1
+              },
+              "port": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              "security": {
+                "enum": [
+                  "starttls",
+                  "tls",
+                  "none"
+                ]
+              },
+              "timeout-ms": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "delivery": {
+                      "const": "smtp"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "host"
+                  ]
+                }
+              }
+            ]
+          },
+          "message": {
+            "type": "object",
+            "required": [
+              "subject",
+              "text"
+            ],
+            "properties": {
+              "subject": {
+                "type": "string",
+                "minLength": 1
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "allOf": [
+          {
+            "oneOf": [
+              {
+                "required": [
+                  "connection"
+                ]
+              },
+              {
+                "required": [
+                  "transport"
+                ]
+              }
+            ]
+          },
+          {
+            "not": {
+              "required": [
+                "message",
+                "message-transform"
+              ]
+            }
+          }
+        ]
+      },
+      "request": {
+        "type": "object",
+        "required": [
+          "subject",
+          "text"
+        ],
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": [
+              "string",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "subject": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": [
+                "object",
+                "string"
+              ]
+            }
+          }
+        }
+      },
+      "response": {
+        "type": "object",
+        "required": [
+          "message_id",
+          "status"
+        ],
+        "properties": {
+          "message_id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "OK",
+              "SAVED"
+            ]
+          },
+          "message_file": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "remap": {
+      "configuration": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": [
+          "kind",
+          "plugin",
+          "source-schema",
+          "target-schema"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "plugin": {
+            "type": "string",
+            "minLength": 1
+          },
+          "input": {
+            "type": "string",
+            "minLength": 1
+          },
+          "result-key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source-schema": {
+            "type": "string",
+            "minLength": 1
+          },
+          "target-schema": {
+            "type": "string",
+            "minLength": 1
+          },
+          "transform-file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fields": {
+            "type": "object"
+          }
+        },
+        "allOf": [
+          {
+            "oneOf": [
+              {
+                "required": [
+                  "transform-file"
+                ]
+              },
+              {
+                "required": [
+                  "fields"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "request_schema_field": "source-schema",
+      "response_schema_field": "target-schema"
+    },
+    "grpc": {
+      "configuration": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": [
+          "kind",
+          "plugin",
+          "connection",
+          "descriptor-set",
+          "service",
+          "method"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "plugin": {
+            "type": "string",
+            "minLength": 1
+          },
+          "input": {
+            "type": "string",
+            "minLength": 1
+          },
+          "result-key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection": {
+            "type": "string",
+            "minLength": 1
+          },
+          "descriptor-set": {
+            "type": "string",
+            "minLength": 1
+          },
+          "service": {
+            "type": "string",
+            "minLength": 1
+          },
+          "method": {
+            "type": "string",
+            "minLength": 1
+          },
+          "deadline-ms": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "request-schema": {
+            "type": "string",
+            "minLength": 1
+          },
+          "response-schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "request_schema_field": "request-schema",
+      "response_schema_field": "response-schema"
+    },
+    "redis": {
+      "configuration": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": [
+          "kind",
+          "plugin",
+          "connection",
+          "command",
+          "key"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "plugin": {
+            "type": "string",
+            "minLength": 1
+          },
+          "input": {
+            "type": "string",
+            "minLength": 1
+          },
+          "result-key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection": {
+            "type": "string",
+            "minLength": 1
+          },
+          "command": {
+            "enum": [
+              "get",
+              "set"
+            ]
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "format": {
+            "enum": [
+              "json",
+              "text"
+            ]
+          },
+          "ttl-seconds": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "command": {
+                  "const": "set"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "value"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "kafka.publish": {
+      "configuration": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": [
+          "kind",
+          "plugin",
+          "connection",
+          "topic",
+          "payload"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "plugin": {
+            "type": "string",
+            "minLength": 1
+          },
+          "input": {
+            "type": "string",
+            "minLength": 1
+          },
+          "result-key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection": {
+            "type": "string",
+            "minLength": 1
+          },
+          "topic": {
+            "type": "string",
+            "minLength": 1
+          },
+          "message-schema": {
+            "type": "string",
+            "minLength": 1
+          },
+          "publish-timeout-ms": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "request_schema_field": "message-schema"
+    },
+    "nats.publish": {
+      "configuration": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": [
+          "kind",
+          "plugin",
+          "connection",
+          "subject",
+          "payload"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "plugin": {
+            "type": "string",
+            "minLength": 1
+          },
+          "input": {
+            "type": "string",
+            "minLength": 1
+          },
+          "result-key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection": {
+            "type": "string",
+            "minLength": 1
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1
+          },
+          "message-schema": {
+            "type": "string",
+            "minLength": 1
+          },
+          "publish-timeout-ms": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "request_schema_field": "message-schema"
+    },
+    "rabbitmq.publish": {
+      "configuration": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": [
+          "kind",
+          "plugin",
+          "connection",
+          "routing-key",
+          "payload"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "plugin": {
+            "type": "string",
+            "minLength": 1
+          },
+          "input": {
+            "type": "string",
+            "minLength": 1
+          },
+          "result-key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection": {
+            "type": "string",
+            "minLength": 1
+          },
+          "routing-key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "message-schema": {
+            "type": "string",
+            "minLength": 1
+          },
+          "publish-timeout-ms": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "request_schema_field": "message-schema"
+    }
+  }
+}

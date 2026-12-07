@@ -1,0 +1,42 @@
+spring:
+  application:
+    name: scenario-crud-poc
+  datasource:
+    url: ${SCENARIO_DB_URL:jdbc:postgresql://172.18.0.1:7678/scenarios}
+    username: ${SCENARIO_DB_USER:postgres}
+    password: ${SCENARIO_DB_PASSWORD:postgres}
+    hikari:
+      connection-timeout: 3000
+      data-source-properties:
+        connectTimeout: 3
+        socketTimeout: 10
+  flyway:
+    baseline-on-migrate: true
+    baseline-version: 0
+
+server:
+  address: ${SCENARIO_API_HOST:127.0.0.1}
+  port: ${SCENARIO_API_PORT:8070}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+springdoc:
+  swagger-ui:
+    path: /swagger/index.html
+
+logging:
+  level:
+    dev.temporalwork.manager: ${SCENARIO_LOG_LEVEL:INFO}
+
+scenario:
+  api-token: ${SCENARIO_API_TOKEN:}
+  connections-token: ${SCENARIO_CONNECTIONS_TOKEN:}
+  allowed-origins: ${SCENARIO_API_ORIGINS:http://127.0.0.1:3040,http://localhost:3040}
+  deployment-profile: ${SCENARIO_DEPLOY_SETTINGS:}
+  worker-jar: ${SCENARIO_WORKER_JAR:}
+  activity-catalog-lock: ${SCENARIO_ACTIVITY_CATALOG_LOCK:${WORKER_ACTIVITY_CATALOG_LOCK:}}
